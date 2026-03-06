@@ -1,0 +1,146 @@
+name: ecmp-2-paths
+
+topology:
+  nodes:
+    # Source host
+    source:
+      kind: linux
+      image: alpine:3.18
+      cmd: sh -c "sleep infinity"
+      network-mode: bridge
+      interfaces:
+        - name: eth0
+          type: physical
+          args: "net1"
+
+    # ECMP router
+    ecmp-router:
+      kind: linux
+      image: frrouting/frr:latest
+      cmd: /sbin/init
+      privileged: true
+      network-mode: bridge
+      sysctls:
+        net.ipv4.ip_forward: 1
+        net.ipv4.fib_multipath_hash_policy: 1
+      binds:
+        - topology/frr/ecmp-router.conf:/etc/frr/frr.conf
+        - topology/frr/sysctl.d/hash-policy.conf:/etc/sysctl.d/99-hash-policy.conf
+      interfaces:
+        - name: eth0
+          type: physical
+          args: "net1"
+        - name: eth1
+          type: physical
+          args: "net2"
+        - name: eth2
+          type: physical
+          args: "net3"
+
+    # Path 1 router
+    path1-router:
+      kind: linux
+      image: frrouting/frr:latest
+      cmd: /sbin/init
+      privileged: true
+      network-mode: bridge
+      sysctls:
+        net.ipv4.ip_forward: 1
+      interfaces:
+        - name: eth0
+          type: physical
+          args: "net2"
+        - name: eth1
+          type: physical
+          args: "net4"
+
+    # Path 2 router
+    path2-router:
+      kind: linux
+      image: frrouting/frr:latest
+      cmd: /sbin/init
+      privileged: true
+      network-mode: bridge
+      sysctls:
+        net.ipv4.ip_forward: 1
+      interfaces:
+        - name: eth0
+          type: physical
+          args: "net3"
+        - name: eth1
+          type: physical
+          args: "net5"
+
+    # Destination host
+    destination:
+      kind: linux
+      image: alpine:3.18
+      cmd: sh -c "sleep infinity"
+      network-mode: bridge
+      interfaces:
+        - name: eth0
+          type: physical
+          args: "net4"
+        - name: eth1
+          type: physical
+          args: "net5"
+
+  links:
+    # Source to ECMP router
+    - endpoints: ["source:eth0", "ecmp-router:eth0"]
+    
+    # ECMP router to Path 1
+    - endpoints: ["ecmp-router:eth1", "path1-router:eth0"]
+    
+    # ECMP router to Path 2
+    - endpoints: ["ecmp-router:eth2", "path2-router:eth0"]
+    
+    # Path 1 to Destination
+    - endpoints: ["path1-router:eth1", "destination:eth0"]
+    
+    # Path 2 to Destination
+    - endpoints: ["path2-router:eth1", "destination:eth1"]
+
+  # Network configurations
+  configs:
+    - name: net1
+      ipv4: 192.168.1.0/24
+      gateway: 192.168.1.1
+    
+    - name: net2
+      ipv4: 10.0.1.0/24
+      gateway: 10.0.1.1
+    
+    - name: net3
+      ipv4: 10.0.2.0/24
+      gateway: 10.0.2.1
+    
+    - name: net4
+      ipv4: 192.168.200.0/24
+      gateway: 192.168.200.1
+    
+    - name: net5
+      ipv4: 192.168.200.0/24
+      gateway: 192.168.200.2
+
+# IP address assignments
+ips:
+  source:
+    eth0: 192.168.1.10/24
+  
+  ecmp-router:
+    eth0: 192.168.1.1/24
+    eth1: 10.0.1.1/24
+    eth2: 10.0.2.1/24
+  
+  path1-router:
+    eth0: 10.0.1.2/24
+    eth1: 192.168.200.1/24
+  
+  path2-router:
+    eth0: 10.0.2.2/24
+    eth1: 192.168.200.2/24
+  
+  destination:
+    eth0: 192.168.200.10/24
+    eth1: 192.168.200.10/24

@@ -1,0 +1,73 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test results
+results/
+*.pcap
+*.pcapng
+
+# Logs
+*.log
+
+# Containerlab
+clab-*/
+*.clab.yml
+
+# Temporary files
+*.tmp
+*.bak
+*.orig
+
+# Generated files
+topology/topology-*-paths.yaml
+topology/frr/ecmp-router.conf
+
+# Allure
+allure-results/
+allure-report/
+
+# JUnit
+*.xml
+
+# Coverage
+.coverage
+htmlcov/
+
+# Documentation builds
+docs/_build/

@@ -1,0 +1,133 @@
+pipeline {
+    agent any
+    
+    environment {
+        DOCKER_IMAGE = 'ecmp-hash-validation'
+        WORKSPACE_DIR = "${WORKSPACE}"
+    }
+    
+    options {
+        timeout(time: 1, unit: 'HOURS')
+        timestamps()
+        ansiColor('xterm')
+    }
+    
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+        
+        stage('Build Docker Image') {
+            steps {
+                script {
+                    docker.build("${DOCKER_IMAGE}", "-f ci/Dockerfile .")
+                }
+            }
+        }
+        
+        stage('Deploy Topology') {
+            steps {
+                script {
+                    sh """
+                        docker run --rm \
+                            --privileged \
+                            --network host \
+                            -v ${WORKSPACE_DIR}:/workspace \
+                            -v /var/run/docker.sock:/var/run/docker.sock \
+                            ${DOCKER_IMAGE} \
+                            python3 scripts/deploy.py
+                    """
+                }
+            }
+        }
+        
+        stage('Run Traffic Tests') {
+            steps {
+                script {
+                    sh """
+                        docker run --rm \
+                            --privileged \
+                            --network host \
+                            -v ${WORKSPACE_DIR}:/workspace \
+                            -v /var/run/docker.sock:/var/run/docker.sock \
+                            ${DOCKER_IMAGE} \
+                            python3 scripts/traffic_gen.py
+                    """
+                }
+            }
+        }
+        
+        stage('Capture Traffic') {
+            steps {
+                script {
+                    sh """
+                        docker run --rm \
+                            --privileged \
+                            --network host \
+                            -v ${WORKSPACE_DIR}:/workspace \
+                            -v /var/run/docker.sock:/var/run/docker.sock \
+                            ${DOCKER_IMAGE} \
+                            python3 scripts/capture.py
+                    """
+                }
+            }
+        }
+        
+        stage('Analyze Results') {
+            steps {
+                script {
+                    sh """
+                        docker run --rm \
+                            --privileged \
+                            --network host \
+                            -v ${WORKSPACE_DIR}:/workspace \
+                            -v /var/run/docker.sock:/var/run/docker.sock \
+                            ${DOCKER_IMAGE} \
+                            python3 scripts/analyzer.py
+                    """
+                }
+            }
+        }
+        
+        stage('Generate Report') {
+            steps {
+                script {
+                    sh """
+                        docker run --rm \
+                            --privileged \
+                            --network host \
+                            -v ${WORKSPACE_DIR}:/workspace \
+                            -v /var/run/docker.sock:/var/run/docker.sock \
+                            ${DOCKER_IMAGE} \
+                            python3 scripts/report_gen.py
+                    """
+                }
+            }
+        }
+    }
+    
+    post {
+        always {
+            archiveArtifacts artifacts: 'results/**/*', allowEmptyArchive: true
+            junit 'results/junit/*.xml'
+            publishHTML([
+                reportDir: 'results/allure-report',
+                reportFiles: 'index.html',
+                reportName: 'Allure Test Report',
+                keepAll: true,
+                alwaysLinkToLastBuild: true
+            ])
+        }
+        success {
+            echo 'ECMP Hash Validation tests completed successfully!'
+        }
+        failure {
+            echo 'ECMP Hash Validation tests failed!'
+        }
+        cleanup {
+            sh 'make clean || true'
+        }
+    }
+}

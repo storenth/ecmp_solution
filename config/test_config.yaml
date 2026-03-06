@@ -1,0 +1,134 @@
+# ECMP Hash Validation Test Configuration
+
+# Test parameters
+test:
+  name: "ECMP Hash Validation Test"
+  description: "Validation of ECMP hash distribution across multiple paths"
+  duration: 300  # Test duration in seconds
+  iterations: 1000  # Number of traffic iterations
+  
+# Network topology
+topology:
+  name: "ecmp-2-paths"
+  num_paths: 2
+  base_network: "10.0.0.0/16"
+  
+  # Path configurations
+  paths:
+    - name: "path1"
+      network: "10.0.1.0/24"
+      gateway: "10.0.1.1"
+      interface: "eth1"
+    - name: "path2"
+      network: "10.0.2.0/24"
+      gateway: "10.0.2.1"
+      interface: "eth2"
+  
+  # Router configuration
+  router:
+    name: "ecmp-router"
+    management_ip: "192.168.1.1/24"
+    asn: 65001
+    
+# Traffic generation parameters
+traffic:
+  source_ip: "192.168.100.10"
+  destination_ip: "192.168.200.10"
+  source_port_range: [10000, 60000]
+  destination_port: 80
+  
+  # Traffic types to test
+  types:
+    - name: "tcp"
+      protocol: "tcp"
+      packet_size: 1500
+      rate: 1000  # packets per second
+    - name: "udp"
+      protocol: "udp"
+      packet_size: 1500
+      rate: 1000
+    - name: "icmp"
+      protocol: "icmp"
+      packet_size: 64
+      rate: 500
+  
+  # Traffic patterns
+  patterns:
+    - name: "random_ports"
+      description: "Random source ports"
+      variation: "source_port"
+    - name: "random_ips"
+      description: "Random source IPs"
+      variation: "source_ip"
+    - name: "mixed"
+      description: "Mixed variations"
+      variation: "both"
+  
+# Hash validation thresholds
+thresholds:
+  # Acceptable deviation from expected distribution (percentage)
+  distribution_deviation: 10.0
+  
+  # Minimum packets per path for statistical significance
+  min_packets_per_path: 100
+  
+  # Chi-square test confidence level
+  chi_square_confidence: 0.95
+  
+  # Maximum acceptable p-value
+  max_p_value: 0.05
+  
+# Capture parameters
+capture:
+  interface: "any"
+  filter: "host 192.168.200.10"
+  duration: 300  # seconds
+  output_dir: "results/captures"
+  
+# Analysis parameters
+analysis:
+  metrics:
+    - "packet_count"
+    - "byte_count"
+    - "distribution"
+    - "chi_square"
+    - "entropy"
+  
+  output_formats:
+    - "json"
+    - "csv"
+    - "html"
+  
+# Reporting parameters
+report:
+  output_dir: "results/reports"
+  formats:
+    - "allure"
+    - "html"
+    - "pdf"
+  
+  include:
+    - "summary"
+    - "metrics"
+    - "charts"
+    - "raw_data"
+  
+# Logging configuration
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "results/logs/test.log"
+  
+# Containerlab configuration
+containerlab:
+  topology_file: "topology/topology.clab.yaml"
+  runtime: "docker"
+  debug: false
+  
+# FRR configuration
+frr:
+  config_dir: "topology/frr"
+  daemons:
+    - "zebra"
+    - "bgpd"
+    - "ospfd"

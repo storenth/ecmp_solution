@@ -1,0 +1,119 @@
+name: ecmp-{{ num_paths }}-paths
+
+topology:
+  nodes:
+    # Source host
+    source:
+      kind: linux
+      image: alpine:3.18
+      cmd: sh -c "sleep infinity"
+      network-mode: bridge
+      interfaces:
+        - name: eth0
+          type: physical
+          args: "net1"
+
+    # ECMP router
+    ecmp-router:
+      kind: linux
+      image: frrouting/frr:latest
+      cmd: /sbin/init
+      privileged: true
+      network-mode: bridge
+      sysctls:
+        net.ipv4.ip_forward: 1
+        net.ipv4.fib_multipath_hash_policy: 1
+      binds:
+        - topology/frr/ecmp-router.conf:/etc/frr/frr.conf
+        - topology/frr/sysctl.d/hash-policy.conf:/etc/sysctl.d/99-hash-policy.conf
+      interfaces:
+        - name: eth0
+          type: physical
+          args: "net1"
+{% for i in range(num_paths) %}
+        - name: eth{{ i + 1 }}
+          type: physical
+          args: "net{{ i + 2 }}"
+{% endfor %}
+
+{% for i in range(num_paths) %}
+    # Path {{ i + 1 }} router
+    path{{ i + 1 }}-router:
+      kind: linux
+      image: frrouting/frr:latest
+      cmd: /sbin/init
+      privileged: true
+      network-mode: bridge
+      sysctls:
+        net.ipv4.ip_forward: 1
+      interfaces:
+        - name: eth0
+          type: physical
+          args: "net{{ i + 2 }}"
+        - name: eth1
+          type: physical
+          args: "net{{ num_paths + 2 + i }}"
+{% endfor %}
+
+    # Destination host
+    destination:
+      kind: linux
+      image: alpine:3.18
+      cmd: sh -c "sleep infinity"
+      network-mode: bridge
+      interfaces:
+{% for i in range(num_paths) %}
+        - name: eth{{ i }}
+          type: physical
+          args: "net{{ num_paths + 2 + i }}"
+{% endfor %}
+
+  links:
+    # Source to ECMP router
+    - endpoints: ["source:eth0", "ecmp-router:eth0"]
+    
+{% for i in range(num_paths) %}
+    # ECMP router to Path {{ i + 1 }}
+    - endpoints: ["ecmp-router:eth{{ i + 1 }}", "path{{ i + 1 }}-router:eth0"]
+    
+    # Path {{ i + 1 }} to Destination
+    - endpoints: ["path{{ i + 1 }}-router:eth1", "destination:eth{{ i }}"]
+{% endfor %}
+
+  # Network configurations
+  configs:
+    - name: net1
+      ipv4: 192.168.1.0/24
+      gateway: 192.168.1.1
+    
+{% for i in range(num_paths) %}
+    - name: net{{ i + 2 }}
+      ipv4: 10.0.{{ i + 1 }}.0/24
+      gateway: 10.0.{{ i + 1 }}.1
+    
+    - name: net{{ num_paths + 2 + i }}
+      ipv4: 192.168.200.0/24
+      gateway: 192.168.200.{{ i + 1 }}
+{% endfor %}
+
+# IP address assignments
+ips:
+  source:
+    eth0: 192.168.1.10/24
+  
+  ecmp-router:
+    eth0: 192.168.1.1/24
+{% for i in range(num_paths) %}
+    eth{{ i + 1 }}: 10.0.{{ i + 1 }}.1/24
+{% endfor %}
+  
+{% for i in range(num_paths) %}
+  path{{ i + 1 }}-router:
+    eth0: 10.0.{{ i + 1 }}.2/24
+    eth1: 192.168.200.{{ i + 1 }}/24
+{% endfor %}
+  
+  destination:
+{% for i in range(num_paths) %}
+    eth{{ i }}: 192.168.200.10/24
+{% endfor %}

@@ -1,0 +1,110 @@
+name: ECMP Hash Validation Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+    
+    - name: Install Containerlab
+      run: |
+        bash -c "$(curl -sL https://get.containerlab.dev)" -- -v latest
+    
+    - name: Build Docker image
+      run: |
+        docker build -t ecmp-hash-validation -f ci/Dockerfile .
+    
+    - name: Deploy topology
+      run: |
+        docker run --rm \
+          --privileged \
+          --network host \
+          -v ${{ github.workspace }}:/workspace \
+          -v /var/run/docker.sock:/var/run/docker.sock \
+          ecmp-hash-validation \
+          python3 scripts/deploy.py
+    
+    - name: Generate traffic
+      run: |
+        docker run --rm \
+          --privileged \
+          --network host \
+          -v ${{ github.workspace }}:/workspace \
+          -v /var/run/docker.sock:/var/run/docker.sock \
+          ecmp-hash-validation \
+          python3 scripts/traffic_gen.py
+    
+    - name: Capture traffic
+      run: |
+        docker run --rm \
+          --privileged \
+          --network host \
+          -v ${{ github.workspace }}:/workspace \
+          -v /var/run/docker.sock:/var/run/docker.sock \
+          ecmp-hash-validation \
+          python3 scripts/capture.py
+    
+    - name: Analyze results
+      run: |
+        docker run --rm \
+          --privileged \
+          --network host \
+          -v ${{ github.workspace }}:/workspace \
+          -v /var/run/docker.sock:/var/run/docker.sock \
+          ecmp-hash-validation \
+          python3 scripts/analyzer.py
+    
+    - name: Generate report
+      run: |
+        docker run --rm \
+          --privileged \
+          --network host \
+          -v ${{ github.workspace }}:/workspace \
+          -v /var/run/docker.sock:/var/run/docker.sock \
+          ecmp-hash-validation \
+          python3 scripts/report_gen.py
+    
+    - name: Upload results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: test-results
+        path: results/
+        retention-days: 30
+    
+    - name: Upload Allure report
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: allure-report
+        path: results/allure-report/
+        retention-days: 30
+    
+    - name: Publish test results
+      uses: EnricoMi/publish-unit-test-result-action@v2
+      if: always()
+      with:
+        files: results/junit/*.xml
+    
+    - name: Cleanup
+      if: always()
+      run: make clean || true

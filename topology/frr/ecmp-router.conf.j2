@@ -1,0 +1,41 @@
+!
+frr version {{ frr_version }}
+frr defaults traditional
+hostname ecmp-router
+log syslog informational
+no ipv6 forwarding
+service integrated-vtysh-config
+!
+line vty
+!
+router bgp {{ router_asn }}
+ bgp router-id {{ router_id }}
+ no bgp default ipv4-unicast
+ !
+ address-family ipv4 unicast
+  network {{ source_network }}
+  network {{ destination_network }}
+{% for path in paths %}
+  neighbor {{ path.gateway }} remote-as {{ path.asn }}
+{% endfor %}
+ exit-address-family
+!
+{% for path in paths %}
+router ospf
+ ospf router-id {{ router_id }}
+ network {{ path.network }} area 0.0.0.0
+!
+{% endfor %}
+ip route {{ destination_network }} {% for path in paths %}nexthop {{ path.gateway }}{% if not loop.last %} {% endif %}{% endfor %}
+!
+interface eth0
+ ip address {{ source_ip }}/{{ source_prefix }}
+!
+{% set path_index = 1 %}
+{% for path in paths %}
+interface eth{{ path_index }}
+ ip address {{ path.router_ip }}/{{ path.prefix }}
+!
+{% set path_index = path_index + 1 %}
+{% endfor %}
+!

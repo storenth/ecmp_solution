@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  ecmp-test:
+    build:
+      context: ..
+      dockerfile: ci/Dockerfile
+    container_name: ecmp-hash-validation
+    privileged: true
+    network_mode: host
+    volumes:
+      - ..:/workspace
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=INFO
+    working_dir: /workspace
+    command: tail -f /dev/null
+
+  # Optional: Add a separate traffic generator container
+  traffic-gen:
+    build:
+      context: ..
+      dockerfile: ci/Dockerfile
+    container_name: ecmp-traffic-gen
+    privileged: true
+    network_mode: host
+    volumes:
+      - ..:/workspace
+    environment:
+      - PYTHONUNBUFFERED=1
+    working_dir: /workspace
+    command: python3 scripts/traffic_gen.py
+    depends_on:
+      - ecmp-test

@@ -1,0 +1,26 @@
+# Core dependencies
+PyYAML>=6.0
+jinja2>=3.1.0
+
+# Network and packet manipulation
+scapy>=2.5.0
+pyshark>=0.4.5
+
+# Statistical analysis
+numpy>=1.24.0
+scipy>=1.10.0
+
+# Reporting
+allure-python-commons>=2.13.0
+
+# Logging and utilities
+colorlog>=6.7.0
+
+# Testing
+pytest>=7.4.0
+pytest-cov>=4.1.0
+
+# Optional dependencies for enhanced functionality
+# matplotlib>=3.7.0  # For generating charts
+# pandas>=2.0.0     # For data analysis
+# tabulate>=0.9.0   # For table formatting
